@@ -290,3 +290,48 @@ func TestOverlayKind(t *testing.T) {
 		}
 	}
 }
+
+func TestReachableGuestIPv4(t *testing.T) {
+	iface := func(name, ip string) pveclient.AgentIface {
+		return pveclient.AgentIface{Name: name, IPAddresses: []pveclient.AgentIPAddr{{IPAddressType: "ipv4", IPAddress: ip}}}
+	}
+	both := []pveclient.AgentIface{iface("ens18", "192.168.0.171"), iface("tailscale0", "100.104.54.92")}
+	// delays: how long each address takes to connect; absent means it never does.
+	tests := []struct {
+		name    string
+		ifaces  []pveclient.AgentIface
+		delays  map[string]time.Duration
+		overlay bool
+		want    string
+	}{
+		{"lan faster wins over the preference", both, map[string]time.Duration{"192.168.0.171": 0, "100.104.54.92": 50 * time.Millisecond}, true, "192.168.0.171"},
+		{"overlay faster wins over the preference", both, map[string]time.Duration{"192.168.0.171": 50 * time.Millisecond, "100.104.54.92": 0}, false, "100.104.54.92"},
+		{"only the overlay answers (away)", both, map[string]time.Duration{"100.104.54.92": 0}, false, "100.104.54.92"},
+		{"only the lan answers (overlay down)", both, map[string]time.Duration{"192.168.0.171": 0}, true, "192.168.0.171"},
+		{"nothing answers: the preference", both, nil, true, "100.104.54.92"},
+		{"too slow counts as no answer", both, map[string]time.Duration{"192.168.0.171": time.Second}, true, "100.104.54.92"},
+		{"one address isn't probed", both[:1], nil, true, "192.168.0.171"},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			old := dialSSHPort
+			defer func() { dialSSHPort = old }()
+			dialSSHPort = func(ctx context.Context, ip string) error {
+				d, ok := tc.delays[ip]
+				if !ok {
+					<-ctx.Done()
+					return ctx.Err()
+				}
+				select {
+				case <-time.After(d):
+					return nil
+				case <-ctx.Done():
+					return ctx.Err()
+				}
+			}
+			if got := ReachableGuestIPv4(context.Background(), tc.ifaces, tc.overlay); got != tc.want {
+				t.Errorf("ReachableGuestIPv4 = %q, want %q", got, tc.want)
+			}
+		})
+	}
+}

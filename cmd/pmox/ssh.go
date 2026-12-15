@@ -441,12 +441,16 @@ func getOrStartVM(ctx context.Context, cmd *cobra.Command, client *pveclient.Cli
 	if err != nil {
 		return "", fmt.Errorf("VM %q is running but guest agent is not responding; is qemu-guest-agent installed?", ref.Name)
 	}
-	ip := vmwait.PickGuestIPv4(ifaces, client.PreferOverlay)
+	ip := guestAddrFn(ctx, ifaces, client.PreferOverlay)
 	if ip == "" {
 		return "", fmt.Errorf("VM %q is running but guest agent returned no usable IPv4 address", ref.Name)
 	}
 	return ip, nil
 }
+
+// guestAddrFn picks the address to connect to a running VM at, racing
+// its LAN and overlay addresses. A seam for tests.
+var guestAddrFn = vmwait.ReachableGuestIPv4
 
 // waitForOverlayFn waits for a started VM's overlay address. A seam for
 // tests.

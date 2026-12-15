@@ -12,7 +12,6 @@ import (
 	"github.com/eugenetaranov/pmox/internal/config"
 	"github.com/eugenetaranov/pmox/internal/pveclient"
 	"github.com/eugenetaranov/pmox/internal/vm"
-	"github.com/eugenetaranov/pmox/internal/vmwait"
 )
 
 // sshConnInfo is the resolved connection detail for a VM.
@@ -114,7 +113,7 @@ func resolveSSHConnInfo(ctx context.Context, client *pveclient.Client, arg strin
 	if err != nil {
 		return nil, fmt.Errorf("VM %q is running but the guest agent is not responding; is qemu-guest-agent installed?", ref.Name)
 	}
-	ip := vmwait.PickGuestIPv4(ifaces, client.PreferOverlay)
+	ip := guestAddrFn(ctx, ifaces, client.PreferOverlay)
 	if ip == "" {
 		return nil, fmt.Errorf("VM %q is running but the guest agent reports no usable IPv4 address yet", ref.Name)
 	}

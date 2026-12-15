@@ -22,7 +22,6 @@ import (
 	"github.com/eugenetaranov/pmox/internal/server"
 	"github.com/eugenetaranov/pmox/internal/sshkey"
 	"github.com/eugenetaranov/pmox/internal/vm"
-	"github.com/eugenetaranov/pmox/internal/vmwait"
 )
 
 // fleetParallel is how many VMs apply and verify work on at once.
@@ -224,7 +223,7 @@ var fleetIPFn = func(ctx context.Context, client *pveclient.Client, r pveclient.
 	if err != nil {
 		return "", errors.New("guest agent not responding")
 	}
-	ip := vmwait.PickGuestIPv4(ifaces, client.PreferOverlay)
+	ip := guestAddrFn(ctx, ifaces, client.PreferOverlay)
 	if ip == "" {
 		return "", errors.New("no IPv4 address from the guest agent")
 	}

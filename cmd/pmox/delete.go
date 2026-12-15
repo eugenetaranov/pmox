@@ -19,7 +19,6 @@ import (
 	"github.com/eugenetaranov/pmox/internal/tackprofile"
 	"github.com/eugenetaranov/pmox/internal/tui"
 	"github.com/eugenetaranov/pmox/internal/vm"
-	"github.com/eugenetaranov/pmox/internal/vmwait"
 )
 
 // deleteTaskTimeout bounds each underlying PVE task (shutdown/stop,
@@ -398,7 +397,7 @@ var yardoForgetTargetFn = func(ctx context.Context, client *pveclient.Client, re
 	if err != nil {
 		return nil, fmt.Errorf("guest agent: %w", err)
 	}
-	ip := vmwait.PickGuestIPv4(ifaces, client.PreferOverlay)
+	ip := guestAddrFn(ctx, ifaces, client.PreferOverlay)
 	if ip == "" {
 		return nil, errors.New("no IPv4 address")
 	}

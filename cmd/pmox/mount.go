@@ -25,7 +25,6 @@ import (
 	"github.com/eugenetaranov/pmox/internal/tui"
 	"github.com/eugenetaranov/pmox/internal/tui/target"
 	"github.com/eugenetaranov/pmox/internal/vm"
-	"github.com/eugenetaranov/pmox/internal/vmwait"
 )
 
 // defaultMountExcludes leave out what each machine keeps for itself:
@@ -391,7 +390,7 @@ func runMount(cmd *cobra.Command, args []string, f *mountFlags) error {
 		if err != nil {
 			return nil, fmt.Errorf("guest agent: %w", err)
 		}
-		ip := vmwait.PickGuestIPv4(ifaces, client.PreferOverlay)
+		ip := guestAddrFn(ctx, ifaces, client.PreferOverlay)
 		if ip == "" {
 			return nil, errors.New("no IPv4 address from the guest agent")
 		}

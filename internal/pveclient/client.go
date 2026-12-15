@@ -36,9 +36,9 @@ type Client struct {
 	Insecure   bool
 	HTTPClient *http.Client
 
-	// PreferOverlay makes pmox connect to a VM at its overlay
-	// (Tailscale/NetBird) address, when it has one, rather than its LAN
-	// address: the server's "address: overlay".
+	// PreferOverlay makes pmox pick a VM's overlay (Tailscale/NetBird)
+	// address, when it has one, over its LAN address where it doesn't
+	// race the two: the server's "address: overlay".
 	PreferOverlay bool
 }
 

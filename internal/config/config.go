@@ -61,9 +61,9 @@ type Server struct {
 	// cloned VMs (--yardo-profile overrides it).
 	YardoProfile string `yaml:"yardo_profile,omitempty"`
 
-	// Address is which of a VM's addresses guest commands connect to:
-	// AddressLAN (empty means this) or AddressOverlay, the VM's
-	// Tailscale/NetBird address when it has one.
+	// Address is which of a VM's addresses guest commands connect to
+	// when racing its LAN and Tailscale/NetBird addresses finds neither
+	// answering: AddressLAN (empty means this) or AddressOverlay.
 	Address string `yaml:"address,omitempty"`
 
 	// DefaultVM is the name of the VM that shell, exec and the other

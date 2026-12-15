@@ -118,6 +118,49 @@ func PickGuestIPv4(ifaces []pveclient.AgentIface, preferOverlay bool) string {
 	return PickIPv4(ifaces)
 }
 
+// reachWindow bounds ReachableGuestIPv4's race.
+const reachWindow = 150 * time.Millisecond
+
+// dialSSHPort connects to ip:22 and hangs up: the probe
+// ReachableGuestIPv4 races. A seam for tests.
+var dialSSHPort = func(ctx context.Context, ip string) error {
+	conn, err := (&net.Dialer{}).DialContext(ctx, "tcp", net.JoinHostPort(ip, "22"))
+	if err != nil {
+		return err
+	}
+	return conn.Close()
+}
+
+// ReachableGuestIPv4 is the address to connect to a running VM at. When
+// the VM has both a LAN and an overlay (Tailscale, NetBird) address, it
+// dials port 22 on both at once and returns whichever connects first
+// within 150ms, so the same command works at home, away, and with the
+// overlay down on this machine. When neither connects in time, or the VM
+// has only one address, it returns PickGuestIPv4(ifaces, preferOverlay).
+func ReachableGuestIPv4(ctx context.Context, ifaces []pveclient.AgentIface, preferOverlay bool) string {
+	fallback := PickGuestIPv4(ifaces, preferOverlay)
+	lan, overlay := PickGuestIPv4(ifaces, false), PickGuestIPv4(ifaces, true)
+	if lan == overlay {
+		return fallback
+	}
+	ctx, cancel := context.WithTimeout(ctx, reachWindow)
+	defer cancel()
+	dial, won := dialSSHPort, make(chan string, 2) // the loser outlives this call
+	for _, ip := range []string{lan, overlay} {
+		go func() {
+			if dial(ctx, ip) == nil {
+				won <- ip
+			}
+		}()
+	}
+	select {
+	case ip := <-won:
+		return ip
+	case <-ctx.Done():
+		return fallback
+	}
+}
+
 // AllIPv4 returns every usable (not loopback, not link-local) IPv4 on
 // every interface, in the guest agent's order.
 func AllIPv4(ifaces []pveclient.AgentIface) []string {

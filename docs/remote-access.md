@@ -249,20 +249,24 @@ servers:
     address: overlay   # lan (default) | overlay
 ```
 
-With `overlay`, the commands that reach a VM over SSH connect to the VM's
-Tailscale or NetBird address whenever it has one, and to its LAN address
-otherwise:
+The commands that reach a VM over SSH try both of a VM's addresses: when
+it has a LAN and a Tailscale or NetBird address, pmox connects to port 22
+on both at once and uses whichever answers first within 150ms. The same
+command works at home, away, and with the overlay down on your machine,
+whatever `address` says:
 - `pmox shell`, `exec`, `cp`, `sync`, `mount`
 - `vm ssh-config`
 - `yardo apply` and `yardo verify`
 
-`pmox list` shows it after the LAN address
+`address` is the tiebreak for when neither answers in time (a cold
+Tailscale path still on a relay, or the VM's sshd not up): pmox then
+uses the overlay address with `overlay`, and the LAN address with `lan`
+(the default).
+
+`pmox list` shows both addresses, LAN first
 (`192.168.0.171 / 100.104.54.92 ts`), marked ` ts` (Tailscale) or
-` nb` (NetBird). `pmox vm info` names it on its `SSH:` line. pmox
-doesn't try both addresses or guess where you are:
-- If the overlay address doesn't answer, the command fails.
-- With `lan` (the default), pmox always picks the LAN address, even on a
-  VM that has joined the overlay.
+` nb` (NetBird). `pmox vm info` names the `address` choice on its
+`SSH:` line, without dialing.
 
 **Starting a stopped VM.** When `shell` or `exec` starts one, pmox waits
 for its LAN address, then up to 90 seconds more for its Tailscale or
